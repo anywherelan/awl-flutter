@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.util.Log
@@ -65,6 +66,8 @@ class MyVpnService : VpnService() {
         @Volatile
         var owner: MyVpnService? = null
             private set
+
+        private var networkMonitor: NetworkMonitor? = null
 
         // The API address of the running backend, "" while it is stopped or
         // still starting. Published only once the backend and its VPN
@@ -216,6 +219,7 @@ class MyVpnService : VpnService() {
             }
             completePendingStarts(apiAddress)
         } catch (e: Exception) {
+            if (owner == null) stopNetworkMonitor()
             Log.e(TAG, "Start awl", e)
             failPendingStarts(e)
             removeService()
@@ -227,16 +231,13 @@ class MyVpnService : VpnService() {
     private fun startBackend() {
         Anywherelan.setup(filesDir.absolutePath)
         val config = AppConfig.fromJson(Anywherelan.getConfig())
-        var tunFd = 0
-
-        if (!config.vpn.disableVPNInterface) {
-            // The app asks for the VPN permission before starting the service;
-            // a system start cannot ask, so it fails here instead.
-            if (prepare(this) != null) {
-                throw Exception("vpn not authorized")
-            }
-            tunFd = establishTun(config)
+        if (!config.vpn.disableVPNInterface && prepare(this) != null) {
+            // A system start cannot request VPN permission through the activity.
+            throw Exception("vpn not authorized")
         }
+        startNetworkMonitor()
+
+        val tunFd = if (config.vpn.disableVPNInterface) 0 else establishTun(config)
 
         // Always register the protector when a VPN interface is active,
         // regardless of the current gateway state. The Go side marks every
@@ -264,6 +265,48 @@ class MyVpnService : VpnService() {
         }
     }
 
+    private fun startNetworkMonitor() {
+        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return
+        val monitor = NetworkMonitor(connectivity, worker) { previous, current ->
+            val message = when {
+                current == null -> "Underlying network lost: ${previous?.handle}"
+                previous?.handle != current.handle ->
+                    "Underlying network ${previous?.handle ?: "none"} -> ${current.handle}, " +
+                        "DNS servers=${current.dnsServers.size}, privateDnsStrict=${current.privateDnsStrict}"
+                else -> {
+                    val changes = buildList {
+                        if (previous.dnsServers != current.dnsServers) {
+                            add("DNS servers changed (${previous.dnsServers.size} -> ${current.dnsServers.size})")
+                        }
+                        if (previous.privateDnsStrict != current.privateDnsStrict) {
+                            add("privateDnsStrict=${previous.privateDnsStrict} -> ${current.privateDnsStrict}")
+                        }
+                    }
+                    "Underlying network ${current.handle}: ${changes.joinToString()}"
+                }
+            }
+            Log.i(TAG, message)
+        }
+        networkMonitor = monitor
+        try {
+            monitor.start()
+            if (monitor.current == null) Log.i(TAG, "No underlying network at startup")
+        } catch (e: RuntimeException) {
+            stopNetworkMonitor()
+            Log.w(TAG, "Watch underlying network", e)
+        }
+    }
+
+    private fun stopNetworkMonitor() {
+        val monitor = networkMonitor ?: return
+        networkMonitor = null
+        try {
+            monitor.stop()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Stop watching underlying network", e)
+        }
+    }
+
     // stopBackendIfOwner stops the backend if this instance started it. An
     // instance stopped for a restart may be destroyed after a new one started
     // the backend again; it must leave that backend alone.
@@ -274,6 +317,7 @@ class MyVpnService : VpnService() {
         apiAddress = ""
         owner = null
         routesAllTraffic = false
+        stopNetworkMonitor()
         Anywherelan.stopServer()
     }
 
