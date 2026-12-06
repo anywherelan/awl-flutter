@@ -68,6 +68,8 @@ class MyVpnService : VpnService() {
             private set
 
         private var networkMonitor: NetworkMonitor? = null
+        // Null while the backend has no installed TUN.
+        private var installedPrivateDnsStrict: Boolean? = null
 
         // The API address of the running backend, "" while it is stopped or
         // still starting. Published only once the backend and its VPN
@@ -235,9 +237,10 @@ class MyVpnService : VpnService() {
             // A system start cannot request VPN permission through the activity.
             throw Exception("vpn not authorized")
         }
-        startNetworkMonitor()
+        val monitorError = startNetworkMonitor()
+        val strict = networkMonitor?.current?.privateDnsStrict ?: false
 
-        val tunFd = if (config.vpn.disableVPNInterface) 0 else establishTun(config)
+        val tunFd = if (config.vpn.disableVPNInterface) 0 else establishTun(config, strict)
 
         // Always register the protector when a VPN interface is active,
         // regardless of the current gateway state. The Go side marks every
@@ -247,10 +250,12 @@ class MyVpnService : VpnService() {
         // 0.0.0.0/0 route. When gateway is off, protect() is a no-op (libp2p
         // traffic does not traverse the TUN anyway).
         val protector: SocketProtector? = if (tunFd != 0) VpnSocketProtector(this) else null
-        Anywherelan.startServer(tunFd, protector)
+        Anywherelan.startServer(tunFd, protector, "")
         owner = this
+        if (monitorError != null) Anywherelan.log("warn", monitorError)
         routesAllTraffic = tunFd != 0 && config.vpnGateway.clientEnabled
         if (tunFd != 0) {
+            reportInstalledPrivateDns(strict)
             rebuildTunIfConfigChanged(config)
         }
         apiAddress = Anywherelan.getApiAddress()
@@ -265,8 +270,9 @@ class MyVpnService : VpnService() {
         }
     }
 
-    private fun startNetworkMonitor() {
-        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return
+    private fun startNetworkMonitor(): String? {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+            ?: return "Cannot watch underlying network: ConnectivityManager unavailable"
         val monitor = NetworkMonitor(connectivity, worker) { previous, current ->
             val message = when {
                 current == null -> "Underlying network lost: ${previous?.handle}"
@@ -286,6 +292,14 @@ class MyVpnService : VpnService() {
                 }
             }
             Log.i(TAG, message)
+            val installed = installedPrivateDnsStrict
+            if (current != null && installed != null && current.privateDnsStrict != installed) {
+                try {
+                    owner?.reconfigureOnWorker()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Apply privateDnsStrict=${current.privateDnsStrict}", e)
+                }
+            }
         }
         networkMonitor = monitor
         try {
@@ -294,7 +308,9 @@ class MyVpnService : VpnService() {
         } catch (e: RuntimeException) {
             stopNetworkMonitor()
             Log.w(TAG, "Watch underlying network", e)
+            return "Cannot watch underlying network: $e"
         }
+        return null
     }
 
     private fun stopNetworkMonitor() {
@@ -316,6 +332,7 @@ class MyVpnService : VpnService() {
         tunnelStatsTask = null
         apiAddress = ""
         owner = null
+        installedPrivateDnsStrict = null
         routesAllTraffic = false
         stopNetworkMonitor()
         Anywherelan.stopServer()
@@ -385,7 +402,7 @@ class MyVpnService : VpnService() {
     // detached and handed to the Go side, which owns and closes it. Used at
     // startup and by replaceTun, where a fresh establish() is a seamless
     // handover that swaps only the tun fd.
-    private fun establishTun(config: AppConfig): Int {
+    private fun establishTun(config: AppConfig, privateDnsStrict: Boolean): Int {
         val ipNetParts = config.vpn.ipNet.split("/")
         if (ipNetParts.size != 2) {
             throw Exception("Invalid ipNet format: ${config.vpn.ipNet}")
@@ -405,26 +422,17 @@ class MyVpnService : VpnService() {
             builder.addRoute("::", 0)
         }
 
-        // The Go core owns an in-tunnel DNS IP (netstack interceptor in the
-        // TUN read path): .awl names are answered locally, everything else is
-        // forwarded to the configured upstream — in gateway client mode
-        // through the tunnel, so DNS does not leak. The IP is inside the awl
-        // subnet that addAddress already routes on-link, so no extra addRoute
-        // is needed. An empty string means DNS is off or the Go side could
-        // not set the interceptor up (e.g. no free IP in the subnet).
-        val dnsServerIP = if (!config.dns.disableDNS) Anywherelan.dnsServerIP() else ""
-        if (dnsServerIP.isNotEmpty()) {
-            builder.addDnsServer(dnsServerIP)
-            // TODO: builder.addSearchDomain("awl") — would resolve bare
-            //  short names (e.g. "mypeer") without the .awl suffix.
-        } else if (config.vpnGateway.clientEnabled) {
-            // No interceptor (DNS disabled — the kill switch — or the Go side
-            // failed to set it up) while full-tunnel mode is on: pin DNS to
-            // the configured upstream so queries go through the TUN (and the
-            // exit node) instead of leaking to the device's own resolver.
-            val dnsHost = hostFromAddress(config.dns.upstreamDNSAddress)
-            if (dnsHost.isNotEmpty()) {
-                builder.addDnsServer(dnsHost)
+        // A strict Private DNS provider is reached through the underlying network.
+        if (!privateDnsStrict) {
+            val dnsServerIP = if (config.dns.disableDNS) "" else Anywherelan.dnsServerIP()
+            if (dnsServerIP.isNotEmpty()) {
+                builder.addDnsServer(dnsServerIP)
+                // TODO: builder.addSearchDomain("awl") — would resolve bare
+                //  short names (e.g. "mypeer") without the .awl suffix.
+            } else if (config.vpnGateway.clientEnabled) {
+                // With no awl resolver, send DNS through the exit node.
+                val dnsHost = hostFromAddress(config.dns.upstreamDNSAddress)
+                if (dnsHost.isNotEmpty()) builder.addDnsServer(dnsHost)
             }
         }
 
@@ -450,9 +458,22 @@ class MyVpnService : VpnService() {
     // backend. P2P stays up: its sockets are already protected and the swap
     // replaces only the fd.
     private fun replaceTun(config: AppConfig) {
-        val newFd = establishTun(config)
+        // During network loss keep the last installed mode until Android reports a network.
+        val strict = networkMonitor?.current?.privateDnsStrict ?: installedPrivateDnsStrict ?: false
+        val newFd = try {
+            establishTun(config, strict)
+        } catch (e: Exception) {
+            Anywherelan.log("error", "Cannot establish VPN interface (privateDnsStrict=$strict): $e")
+            throw e
+        }
         Anywherelan.updateTunDevice(newFd)
         routesAllTraffic = config.vpnGateway.clientEnabled
+        reportInstalledPrivateDns(strict)
+    }
+
+    private fun reportInstalledPrivateDns(strict: Boolean) {
+        installedPrivateDnsStrict = strict
+        Anywherelan.setPrivateDNSStrict(strict)
     }
 
     // The Go side may change the config while starting: on the first start it
