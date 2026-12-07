@@ -238,7 +238,8 @@ class MyVpnService : VpnService() {
             throw Exception("vpn not authorized")
         }
         val monitorError = startNetworkMonitor()
-        val strict = networkMonitor?.current?.privateDnsStrict ?: false
+        val network = networkMonitor?.current
+        val strict = network?.privateDnsStrict ?: false
 
         val tunFd = if (config.vpn.disableVPNInterface) 0 else establishTun(config, strict)
 
@@ -250,7 +251,7 @@ class MyVpnService : VpnService() {
         // 0.0.0.0/0 route. When gateway is off, protect() is a no-op (libp2p
         // traffic does not traverse the TUN anyway).
         val protector: SocketProtector? = if (tunFd != 0) VpnSocketProtector(this) else null
-        Anywherelan.startServer(tunFd, protector, "")
+        Anywherelan.startServer(tunFd, protector, network?.dnsServers.orEmpty().joinToString(","))
         owner = this
         if (monitorError != null) Anywherelan.log("warn", monitorError)
         routesAllTraffic = tunFd != 0 && config.vpnGateway.clientEnabled
@@ -292,16 +293,21 @@ class MyVpnService : VpnService() {
                 }
             }
             Log.i(TAG, message)
+            // The initial snapshot is passed to startServer.
+            val service = owner ?: return@NetworkMonitor
+            val networkChanged = previous?.handle != current?.handle
+            if (networkChanged || previous?.dnsServers != current?.dnsServers) {
+                Anywherelan.setSystemDNS(current?.dnsServers.orEmpty().joinToString(","))
+            }
             val installed = installedPrivateDnsStrict
             if (current != null && installed != null && current.privateDnsStrict != installed) {
                 try {
-                    owner?.reconfigureOnWorker()
+                    service.reconfigureOnWorker()
                 } catch (e: Exception) {
                     Log.e(TAG, "Apply privateDnsStrict=${current.privateDnsStrict}", e)
                 }
             }
-            // The initial snapshot is published before the backend starts its first round.
-            if (owner != null && current != null && previous?.handle != current.handle) {
+            if (networkChanged && current != null) {
                 Anywherelan.notifyNetworkChanged()
             }
         }
