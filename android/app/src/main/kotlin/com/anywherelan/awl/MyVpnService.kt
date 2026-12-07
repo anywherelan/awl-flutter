@@ -300,6 +300,10 @@ class MyVpnService : VpnService() {
                     Log.e(TAG, "Apply privateDnsStrict=${current.privateDnsStrict}", e)
                 }
             }
+            // The initial snapshot is published before the backend starts its first round.
+            if (owner != null && current != null && previous?.handle != current.handle) {
+                Anywherelan.notifyNetworkChanged()
+            }
         }
         networkMonitor = monitor
         try {
