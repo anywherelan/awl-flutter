@@ -79,6 +79,7 @@ MyPeerInfo _$MyPeerInfoFromJson(Map<String, dynamic> json) => MyPeerInfo(
   json['IsAwlDNSSetAsSystem'] as bool,
   SOCKS5Info.fromJson(json['SOCKS5'] as Map<String, dynamic>),
   VPNGatewayInfo.fromJson(json['VPNGateway'] as Map<String, dynamic>),
+  awlDNSInactiveReason: json['AwlDNSInactiveReason'] as String?,
 );
 
 Map<String, dynamic> _$MyPeerInfoToJson(MyPeerInfo instance) =>
@@ -93,6 +94,7 @@ Map<String, dynamic> _$MyPeerInfoToJson(MyPeerInfo instance) =>
       'Reachability': instance.reachability,
       'AwlDNSAddress': instance.awlDNSAddress,
       'IsAwlDNSSetAsSystem': instance.isAwlDNSSetAsSystem,
+      'AwlDNSInactiveReason': ?instance.awlDNSInactiveReason,
       'SOCKS5': instance.socks5,
       'VPNGateway': instance.vpnGateway,
     };

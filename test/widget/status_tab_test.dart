@@ -134,6 +134,29 @@ void main() {
       expect(find.byTooltip('Settings'), findsOneWidget);
     });
 
+    testWidgets('shows the DNS notice for each known reason and hides it when cleared or unknown', (
+      tester,
+    ) async {
+      final json = loadFixtureJson('my_peer_info.json') as Map<String, dynamic>;
+      for (final (reason, title) in [
+        ('private_dns', 'Android Private DNS is active'),
+        ('disabled', 'AWL DNS is disabled'),
+        ('setup_failed', 'AWL DNS could not start'),
+        ('future_reason', null),
+        (null, null),
+      ]) {
+        final info = MyPeerInfo.fromJson({...json, 'AwlDNSInactiveReason': ?reason});
+        await pumpAppWidget(tester, StatusPageView(peerInfo: info), size: phoneSize);
+        for (final notice in [
+          'Android Private DNS is active',
+          'AWL DNS is disabled',
+          'AWL DNS could not start',
+        ]) {
+          expect(find.text(notice), notice == title ? findsOneWidget : findsNothing);
+        }
+      }
+    });
+
     testWidgets('My ID button invokes onShowQR', (tester) async {
       var qrCalls = 0;
       await pumpAppWidget(

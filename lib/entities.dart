@@ -92,6 +92,8 @@ class MyPeerInfo {
   final String reachability;
   final String awlDNSAddress;
   final bool isAwlDNSSetAsSystem;
+  @JsonKey(name: "AwlDNSInactiveReason", includeIfNull: false)
+  final String? awlDNSInactiveReason;
   @JsonKey(name: "SOCKS5")
   final SOCKS5Info socks5;
   @JsonKey(name: "VPNGateway")
@@ -109,8 +111,9 @@ class MyPeerInfo {
     this.awlDNSAddress,
     this.isAwlDNSSetAsSystem,
     this.socks5,
-    this.vpnGateway,
-  );
+    this.vpnGateway, {
+    this.awlDNSInactiveReason,
+  });
 
   factory MyPeerInfo.fromJson(Map<String, dynamic> json) => _$MyPeerInfoFromJson(json);
 

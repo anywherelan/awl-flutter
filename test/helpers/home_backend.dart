@@ -23,6 +23,7 @@ import 'mock_http_client.dart';
 class HomeBackend {
   final client = MockHttpClient();
   bool down = false;
+  final peerInfo = loadFixtureJson('my_peer_info.json') as Map<String, dynamic>;
   final authRequests = <AuthRequest>[];
 
   HomeBackend() {
@@ -59,7 +60,7 @@ class HomeBackend {
   String _body(String path) {
     switch (path) {
       case getMyPeerInfoPath:
-        return loadFixture('my_peer_info.json');
+        return jsonEncode(peerInfo);
       case getKnownPeersPath:
         return jsonEncode(_knownPeers());
       case listAvailableProxiesPath:
