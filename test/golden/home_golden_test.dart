@@ -69,6 +69,13 @@ void main() {
     await expectGolden(tester, 'home_phone_status');
   });
 
+  testWidgets('home on a phone, strict Private DNS', (tester) async {
+    backend.peerInfo['IsAwlDNSSetAsSystem'] = false;
+    backend.peerInfo['AwlDNSInactiveReason'] = 'private_dns';
+    await pumpHome(tester, phoneSize);
+    await expectGolden(tester, 'home_phone_private_dns');
+  });
+
   // With an incoming request, listed above the peers as a card of their shape.
   // The black ring around the FAB is its shadow: the test engine paints
   // shadows as solid outlines so that they compare pixel for pixel.

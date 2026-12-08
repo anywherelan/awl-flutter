@@ -209,6 +209,18 @@ class _NetworkCard extends StatelessWidget {
     // when something is wrong or borderline.
     final showDiscoveryRow = discoveryLow;
     final isOnline = connected > 0;
+    final dnsNotice = switch (peerInfo.awlDNSInactiveReason) {
+      'private_dns' => (
+        'Android Private DNS is active',
+        'To use .awl names, set Android’s Private DNS to Automatic.',
+      ),
+      'disabled' => (
+        'AWL DNS is disabled',
+        'To use .awl names, set dns.disableDNS to false in the config and restart awl.',
+      ),
+      'setup_failed' => ('AWL DNS could not start', 'Check the logs in Diagnostics for details.'),
+      _ => null,
+    };
 
     return _SectionCard(
       header: _CardHeader(
@@ -250,6 +262,8 @@ class _NetworkCard extends StatelessWidget {
               errorColor: colorScheme.error,
             ),
           ),
+        if (dnsNotice != null)
+          _LabeledTile(icon: Icons.info_outline, label: dnsNotice.$1, subtitle: dnsNotice.$2),
       ],
     );
   }
@@ -634,15 +648,9 @@ class _LabeledTile extends StatelessWidget {
   final String label;
   final String? subtitle;
   final String? help;
-  final Widget trailing;
+  final Widget? trailing;
 
-  const _LabeledTile({
-    required this.icon,
-    required this.label,
-    required this.trailing,
-    this.subtitle,
-    this.help,
-  });
+  const _LabeledTile({required this.icon, required this.label, this.trailing, this.subtitle, this.help});
 
   @override
   Widget build(BuildContext context) {
