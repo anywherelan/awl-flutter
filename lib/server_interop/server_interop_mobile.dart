@@ -4,7 +4,8 @@ import 'dart:io' as io;
 import 'package:anywherelan/api.dart';
 import 'package:anywherelan/server_interop/server_interop.dart' show AlwaysOnStatus;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
+import 'android.dart' show androidChannel;
 
 Future<String> initAppImpl() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,14 +16,13 @@ Future<String> initAppImpl() async {
   }
 }
 
-const platform = MethodChannel('anywherelan');
 var serverRunning = false;
 
 Future<String> initServerImpl() async {
   assert(!serverRunning, "calling initServer to running server");
 
   try {
-    final String apiAddress = await platform.invokeMethod('start_server');
+    final String apiAddress = await androidChannel.invokeMethod('start_server');
     serverAddress = "http://$apiAddress";
     serverRunning = true;
   } catch (e, s) {
@@ -36,7 +36,7 @@ Future<String> initServerImpl() async {
 // while the app still showed it as running.
 Future<void> stopServerImpl() async {
   try {
-    await platform.invokeMethod('stop_server');
+    await androidChannel.invokeMethod('stop_server');
   } catch (e, s) {
     developer.log('Failed to stop server', error: e, stackTrace: s, name: 'server_interop');
   }
@@ -49,7 +49,7 @@ bool isServerRunningImpl() {
 
 Future<bool> syncServerStateImpl() async {
   try {
-    final String apiAddress = await platform.invokeMethod('server_status');
+    final String apiAddress = await androidChannel.invokeMethod('server_status');
     final running = apiAddress != "";
     if (running) serverAddress = "http://$apiAddress";
     final changed = running != serverRunning;
@@ -63,7 +63,7 @@ Future<bool> syncServerStateImpl() async {
 
 Future<AlwaysOnStatus> alwaysOnStatusImpl() async {
   try {
-    final status = await platform.invokeMapMethod<String, bool>('always_on_status');
+    final status = await androidChannel.invokeMapMethod<String, bool>('always_on_status');
     return AlwaysOnStatus(
       known: status?['known'] ?? false,
       alwaysOn: status?['alwaysOn'] ?? false,
@@ -78,7 +78,7 @@ Future<AlwaysOnStatus> alwaysOnStatusImpl() async {
 
 Future<String> openVpnSettingsImpl() async {
   try {
-    await platform.invokeMethod('open_vpn_settings');
+    await androidChannel.invokeMethod('open_vpn_settings');
   } catch (e, s) {
     developer.log('Failed to open vpn settings', error: e, stackTrace: s, name: 'server_interop');
     return e.toString();
@@ -90,7 +90,7 @@ Future<String> importConfigImpl(String config) async {
   assert(!serverRunning, "calling importConfig to running server");
 
   try {
-    await platform.invokeMethod('import_config', {'config': config});
+    await androidChannel.invokeMethod('import_config', {'config': config});
   } catch (e, s) {
     developer.log('Failed to import server config', error: e, stackTrace: s, name: 'server_interop');
     return e.toString();
@@ -103,7 +103,7 @@ Future<String> reconfigureVpnImpl() async {
   if (!io.Platform.isAndroid) return "";
 
   try {
-    await platform.invokeMethod('reconfigure_vpn');
+    await androidChannel.invokeMethod('reconfigure_vpn');
   } catch (e, s) {
     developer.log('Failed to reconfigure vpn', error: e, stackTrace: s, name: 'server_interop');
     return e.toString();

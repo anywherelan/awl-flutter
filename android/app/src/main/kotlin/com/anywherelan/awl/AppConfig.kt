@@ -17,6 +17,7 @@ data class AppConfig(
                 interfaceName = vpnJson.getString("interfaceName"),
                 ipNet = vpnJson.getString("ipNet"),
                 mtu = vpnJson.getInt("mtu"),
+                splitTunneling = SplitTunneling.fromJson(vpnJson.optJSONObject("splitTunneling")),
             )
 
             val dnsJson = root.optJSONObject("dns")
@@ -49,7 +50,18 @@ data class VpnConfig(
     val interfaceName: String,
     val ipNet: String,
     val mtu: Int,
+    val splitTunneling: SplitTunneling,
 )
+
+data class SplitTunneling(val mode: String, val apps: List<String>) {
+    companion object {
+        fun fromJson(json: JSONObject?): SplitTunneling {
+            if (json == null) return SplitTunneling("off", emptyList())
+            val apps = json.getJSONArray("apps")
+            return SplitTunneling(json.getString("mode"), List(apps.length()) { apps.getString(it) })
+        }
+    }
+}
 
 // GatewayConfig mirrors GatewayConfig in github.com/anywherelan/awl/config.
 //

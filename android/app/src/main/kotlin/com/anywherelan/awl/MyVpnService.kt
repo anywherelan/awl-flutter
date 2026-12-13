@@ -6,12 +6,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.util.Log
 import anywherelan.Anywherelan
 import anywherelan.SocketProtector
+import org.json.JSONArray
+import org.json.JSONObject
 import java.net.URI
 import java.net.URISyntaxException
 import java.util.concurrent.Callable
@@ -70,6 +73,7 @@ class MyVpnService : VpnService() {
         private var networkMonitor: NetworkMonitor? = null
         // Null while the backend has no installed TUN.
         private var installedPrivateDnsStrict: Boolean? = null
+        private var splitTunnelingApplyError: String? = null
 
         // The API address of the running backend, "" while it is stopped or
         // still starting. Published only once the backend and its VPN
@@ -122,6 +126,35 @@ class MyVpnService : VpnService() {
         // (already-persisted) config, e.g. after the user toggled gateway
         // client mode.
         fun reconfigure(): Future<*> = worker.submit { owner?.reconfigureOnWorker() }
+
+        fun getSplitTunneling(): Future<Map<String, Any?>> = worker.submit(Callable {
+            val service = checkNotNull(owner) { "AWL is stopped" }
+            val vpn = AppConfig.fromJson(Anywherelan.getConfig()).vpn
+            mapOf(
+                "mode" to vpn.splitTunneling.mode,
+                "apps" to vpn.splitTunneling.apps.filter { it != service.packageName },
+                "vpnEnabled" to !vpn.disableVPNInterface,
+                "lockdown" to service.isLockdownModeEnabled(),
+                "applyError" to splitTunnelingApplyError,
+            )
+        })
+
+        // A returned error means Go saved the selection but the TUN could not apply it.
+        // Exceptions from the setter reach Flutter as a failed save.
+        fun setSplitTunneling(mode: String, apps: List<String>): Future<String?> = worker.submit(Callable {
+            val service = checkNotNull(owner) { "AWL is stopped" }
+            val settings = JSONObject().put("mode", mode).put("apps", JSONArray(apps))
+            Anywherelan.setSplitTunneling(settings.toString())
+            Anywherelan.log("info", "Split tunneling saved: mode=$mode selected=${apps.size}")
+            splitTunnelingApplyError = try {
+                service.reconfigureOnWorker()
+                null
+            } catch (e: Exception) {
+                Anywherelan.log("error", "Could not apply saved split tunneling: mode=$mode: $e")
+                e.message ?: e.toString()
+            }
+            splitTunnelingApplyError
+        })
 
         // refreshNotification shows the current lockdown state in the
         // notification, e.g. on return from the VPN settings, where the
@@ -241,7 +274,8 @@ class MyVpnService : VpnService() {
         val network = networkMonitor?.current
         val strict = network?.privateDnsStrict ?: false
 
-        val tunFd = if (config.vpn.disableVPNInterface) 0 else establishTun(config, strict)
+        val tun = if (config.vpn.disableVPNInterface) null else establishTun(config, strict)
+        val tunFd = tun?.fd ?: 0
 
         // Always register the protector when a VPN interface is active,
         // regardless of the current gateway state. The Go side marks every
@@ -253,6 +287,7 @@ class MyVpnService : VpnService() {
         val protector: SocketProtector? = if (tunFd != 0) VpnSocketProtector(this) else null
         Anywherelan.startServer(tunFd, protector, network?.dnsServers.orEmpty().joinToString(","))
         owner = this
+        tun?.logSplitTunneling(config.vpn.splitTunneling)
         if (monitorError != null) Anywherelan.log("warn", monitorError)
         routesAllTraffic = tunFd != 0 && config.vpnGateway.clientEnabled
         if (tunFd != 0) {
@@ -343,6 +378,7 @@ class MyVpnService : VpnService() {
         apiAddress = ""
         owner = null
         installedPrivateDnsStrict = null
+        splitTunnelingApplyError = null
         routesAllTraffic = false
         stopNetworkMonitor()
         Anywherelan.stopServer()
@@ -365,7 +401,7 @@ class MyVpnService : VpnService() {
     private fun reconfigureOnWorker() {
         val config = AppConfig.fromJson(Anywherelan.getConfig())
         if (config.vpn.disableVPNInterface) {
-            // No active VPN interface to reconfigure.
+            Anywherelan.log("info", "VPN interface disabled")
             return
         }
         replaceTun(config)
@@ -405,14 +441,28 @@ class MyVpnService : VpnService() {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text))
     }
 
+    private data class EstablishedTun(val fd: Int, val appliedApps: Int) {
+        fun logSplitTunneling(settings: SplitTunneling) {
+            val selfOnly = settings.mode == "include" && appliedApps == 0
+            val summary = "Split tunneling applied: mode=${settings.mode} " +
+                "selected=${settings.apps.size} appliedApps=$appliedApps"
+            if (selfOnly) {
+                Anywherelan.log("warn", "$summary (only Anywherelan can use the VPN)")
+            } else {
+                Anywherelan.log("info", summary)
+            }
+        }
+    }
+
     // establishTun (re)creates the VpnService TUN interface from config and
-    // returns its file descriptor. Routes depend on gateway client mode: when
-    // on, route everything (0.0.0.0/0 + ::/0); when off, addAddress already
+    // returns its file descriptor and the number of selected apps added.
+    // With gateway client mode on, route everything (0.0.0.0/0 + ::/0).
+    // With it off, addAddress already
     // routes the awl subnet on-link, so no explicit route is added. The fd is
     // detached and handed to the Go side, which owns and closes it. Used at
     // startup and by replaceTun, where a fresh establish() is a seamless
     // handover that swaps only the tun fd.
-    private fun establishTun(config: AppConfig, privateDnsStrict: Boolean): Int {
+    private fun establishTun(config: AppConfig, privateDnsStrict: Boolean): EstablishedTun {
         val ipNetParts = config.vpn.ipNet.split("/")
         if (ipNetParts.size != 2) {
             throw Exception("Invalid ipNet format: ${config.vpn.ipNet}")
@@ -456,12 +506,35 @@ class MyVpnService : VpnService() {
             setUnderlyingNetworks(null)
         }
 
-        var tunFd = 0
-        builder.establish().use { tun ->
+        val applied = applySplitTunneling(builder, config.vpn.splitTunneling)
+        return builder.establish().use { tun ->
             if (tun == null) throw Exception("TUN_CREATION_ERROR")
-            tunFd = tun.detachFd()
+            EstablishedTun(tun.detachFd(), applied)
         }
-        return tunFd
+    }
+
+    private fun applySplitTunneling(builder: Builder, settings: SplitTunneling): Int {
+        if (settings.mode == "off") return 0
+        val include = when (settings.mode) {
+            "include" -> true
+            "exclude" -> false
+            else -> throw IllegalArgumentException("Unknown split tunneling mode: ${settings.mode}")
+        }
+        // AWL forwards DNS for the selected apps. Its upstream queries must follow the VPN routes.
+        if (include) builder.addAllowedApplication(packageName)
+        var added = 0
+        for (pkg in settings.apps) {
+            if (pkg == packageName) continue
+            try {
+                // Some Android versions accept an uninstalled package name in the VPN builder.
+                packageManager.getPackageUid(pkg, 0)
+                if (include) builder.addAllowedApplication(pkg) else builder.addDisallowedApplication(pkg)
+                added++
+            } catch (_: PackageManager.NameNotFoundException) {
+                // Keep the saved rule for a future reinstall.
+            }
+        }
+        return added
     }
 
     // replaceTun builds a TUN from config and hot-swaps its fd into the running
@@ -470,13 +543,15 @@ class MyVpnService : VpnService() {
     private fun replaceTun(config: AppConfig) {
         // During network loss keep the last installed mode until Android reports a network.
         val strict = networkMonitor?.current?.privateDnsStrict ?: installedPrivateDnsStrict ?: false
-        val newFd = try {
+        val tun = try {
             establishTun(config, strict)
         } catch (e: Exception) {
             Anywherelan.log("error", "Cannot establish VPN interface (privateDnsStrict=$strict): $e")
             throw e
         }
-        Anywherelan.updateTunDevice(newFd)
+        Anywherelan.updateTunDevice(tun.fd)
+        tun.logSplitTunneling(config.vpn.splitTunneling)
+        splitTunnelingApplyError = null
         routesAllTraffic = config.vpnGateway.clientEnabled
         reportInstalledPrivateDns(strict)
     }

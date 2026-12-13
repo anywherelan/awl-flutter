@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:anywherelan/app_shell.dart';
 import 'package:anywherelan/providers.dart';
+import 'package:anywherelan/server_interop/android.dart';
 import 'package:anywherelan/server_interop/server_interop.dart';
+import 'package:anywherelan/split_tunneling_screen.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
@@ -113,6 +115,46 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
+          if (supportsSplitTunneling)
+            ValueListenableBuilder<bool>(
+              valueListenable: isServerAvailable,
+              builder: (context, available, _) => ListTile(
+                leading: const Icon(Icons.call_split),
+                title: const Text('Split tunneling'),
+                subtitle: Text(
+                  available ? 'Choose which apps use the VPN' : 'Start Anywherelan to choose apps.',
+                ),
+                enabled: available,
+                onTap: available ? () => Navigator.pushNamed(context, SplitTunnelingScreen.routeName) : null,
+              ),
+            ),
+          if (!kIsWeb) const _AlwaysOnVpnTile(),
+          if (!kIsWeb)
+            ListTile(
+              title: Text("Request ignore battery optimizations"),
+              enabled: true,
+              selected: false,
+              leading: const Icon(Icons.adb),
+              onTap: () async {
+                var status = await Permission.ignoreBatteryOptimizations.request();
+                if (!context.mounted) return;
+                if (status == PermissionStatus.granted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      content: Text("Permission granted"),
+                    ),
+                  );
+                } else if (status == PermissionStatus.denied) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                      content: Text("Permission denied"),
+                    ),
+                  );
+                }
+              },
+            ),
           // The settings are read from the running server, so without one
           // there is nothing to export.
           ValueListenableBuilder<bool>(
@@ -159,33 +201,6 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                           ? Theme.of(context).colorScheme.primary
                           : Theme.of(context).colorScheme.error,
                       content: Text(result.message),
-                    ),
-                  );
-                }
-              },
-            ),
-          if (!kIsWeb) const _AlwaysOnVpnTile(),
-          if (!kIsWeb)
-            ListTile(
-              title: Text("Request ignore battery optimizations"),
-              enabled: true,
-              selected: false,
-              leading: const Icon(Icons.adb),
-              onTap: () async {
-                var status = await Permission.ignoreBatteryOptimizations.request();
-                if (!context.mounted) return;
-                if (status == PermissionStatus.granted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      content: Text("Permission granted"),
-                    ),
-                  );
-                } else if (status == PermissionStatus.denied) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: Theme.of(context).colorScheme.error,
-                      content: Text("Permission denied"),
                     ),
                   );
                 }
