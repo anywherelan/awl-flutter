@@ -2,6 +2,10 @@ package com.anywherelan.awl
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.VpnService
 import android.os.Build
 import android.provider.Settings
@@ -11,8 +15,10 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.BinaryMessenger.TaskQueue
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.CompletionException
 import java.util.concurrent.ExecutionException
+import kotlin.math.roundToInt
 
 
 // MainActivity bridges the Flutter UI to MyVpnService, which owns the awl
@@ -62,11 +68,30 @@ class MainActivity : FlutterActivity() {
 
                     startAwl(result)
                 }
+                "list_installed_apps" -> reply(result) {
+                    listInstalledApps(
+                        requireNotNull(call.argument<List<String>>("visiblePackages")).toSet(),
+                        requireNotNull(call.argument<Boolean>("otherSystemApps")),
+                    )
+                }
+                "get_app_icon" -> reply(result) { getAppIcon(requireNotNull(call.arguments as? String)) }
+                "get_split_tunneling" -> reply(result) { MyVpnService.getSplitTunneling().get() }
+                "set_split_tunneling" -> reply(result) {
+                    val mode = requireNotNull(call.argument<String>("mode"))
+                    val apps = requireNotNull(call.argument<List<String>>("apps"))
+                    MyVpnService.setSplitTunneling(mode, apps).get()
+                }
                 "reconfigure_vpn" -> {
-                    runOnService(result) { MyVpnService.reconfigure().get() }
+                    reply(result) {
+                        MyVpnService.reconfigure().get()
+                        null
+                    }
                 }
                 "stop_server" -> {
-                    runOnService(result) { MyVpnService.stop().get() }
+                    reply(result) {
+                        MyVpnService.stop().get()
+                        null
+                    }
                 }
                 "server_status" -> {
                     // The API address of the running backend, "" when stopped.
@@ -100,7 +125,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "import_config" -> {
                     val text = call.argument<String>("config")
-                    runOnService(result) { MyVpnService.importConfig(this, text).get() }
+                    reply(result) {
+                        MyVpnService.importConfig(this, text).get()
+                        null
+                    }
                 }
                 else -> {
                     result.notImplemented()
@@ -132,12 +160,51 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    // runOnService answers the call with the outcome of a request the service
-    // ran on its worker.
-    private fun runOnService(result: MethodChannel.Result, request: () -> Unit) {
+    @Suppress("DEPRECATION")
+    private fun listInstalledApps(visiblePackages: Set<String>, otherSystemApps: Boolean): List<Map<String, Any>> {
+        val systemFlags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+        return packageManager.getInstalledApplications(0).mapNotNull { app ->
+            if (app.packageName == packageName) return@mapNotNull null
+            val isSystem = (app.flags and systemFlags) != 0
+            val hiddenSystemApp = isSystem && app.packageName !in visiblePackages
+            if (hiddenSystemApp != otherSystemApps) return@mapNotNull null
+            mapOf(
+                "packageName" to app.packageName,
+                "label" to app.loadLabel(packageManager).toString(),
+                "isSystem" to isSystem,
+            )
+        }
+    }
+
+    private fun getAppIcon(pkg: String): ByteArray? {
+        val icon = try {
+            packageManager.getApplicationIcon(pkg)
+        } catch (_: PackageManager.NameNotFoundException) {
+            return null // Uninstalled since the list was opened.
+        }
+        val width = icon.intrinsicWidth.coerceAtLeast(1)
+        val height = icon.intrinsicHeight.coerceAtLeast(1)
+        // The picker shows 32 dp icons. Render at up to 3x for high-density screens.
+        val pixels = (32 * resources.displayMetrics.density).coerceIn(1f, 96f)
+        val scale = pixels / maxOf(width, height)
+        val bitmap = Bitmap.createBitmap(
+            (width * scale).roundToInt().coerceAtLeast(1),
+            (height * scale).roundToInt().coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888,
+        )
         try {
-            request()
-            result.success(null)
+            icon.setBounds(0, 0, bitmap.width, bitmap.height)
+            icon.draw(Canvas(bitmap))
+            val bytes = ByteArrayOutputStream()
+            return if (bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes)) bytes.toByteArray() else null
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun reply(result: MethodChannel.Result, request: () -> Any?) {
+        try {
+            result.success(request())
         } catch (e: Exception) {
             result.error("error", unwrap(e).message, null)
         }
