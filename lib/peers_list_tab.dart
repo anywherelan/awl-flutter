@@ -32,9 +32,9 @@ class PeersListPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final knownPeers = ref.watch(knownPeersProvider).valueOrNull;
-    final requests = ref.watch(authRequestsProvider).valueOrNull ?? const <AuthRequest>[];
-    final myPeerInfo = ref.watch(myPeerInfoProvider).valueOrNull;
+    final knownPeers = ref.watch(knownPeersProvider).value;
+    final requests = ref.watch(authRequestsProvider).value ?? const <AuthRequest>[];
+    final myPeerInfo = ref.watch(myPeerInfoProvider).value;
     final proxyExitPeerID = myPeerInfo?.socks5.usingPeerID;
     final gatewayExitPeerID = (myPeerInfo?.vpnGateway.clientEnabled ?? false)
         ? myPeerInfo?.vpnGateway.gatewayPeerID

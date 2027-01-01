@@ -57,7 +57,7 @@ class _BlockedPeersScreenState extends ConsumerState<BlockedPeersScreen> {
       selected: AppSection.blockedPeers,
       appBar: AppBar(title: const Text('Blocked peers')),
       body: BlockedPeersView(
-        peers: peers.valueOrNull,
+        peers: peers.value,
         error: peers.hasError ? peers.error.toString() : null,
         onUnblock: _onUnblock,
       ),

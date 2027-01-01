@@ -129,10 +129,10 @@ void main() {
       final container = ProviderScope.containerOf(tester.element(find.byType(HomeLayout)));
 
       Future<void> leaveWindowAnd(void Function() act) async {
-        container.read(pollingPolicyProvider.notifier).state = PollingPolicy.paused;
+        container.read(pollingPolicyProvider.notifier).setPolicy(PollingPolicy.paused);
         await tester.pump();
         act();
-        container.read(pollingPolicyProvider.notifier).state = PollingPolicy.active;
+        container.read(pollingPolicyProvider.notifier).setPolicy(PollingPolicy.active);
         await tester.pumpAndSettle();
       }
 

@@ -181,10 +181,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
       case AppLifecycleState.paused:
-        ref.read(pollingPolicyProvider.notifier).state = PollingPolicy.paused;
+        ref.read(pollingPolicyProvider.notifier).setPolicy(PollingPolicy.paused);
         break;
       case AppLifecycleState.resumed:
-        ref.read(pollingPolicyProvider.notifier).state = PollingPolicy.active;
+        ref.read(pollingPolicyProvider.notifier).setPolicy(PollingPolicy.active);
         if (!kIsWeb) unawaited(_syncServerState());
         break;
     }
@@ -421,7 +421,7 @@ class _HomeLayoutState extends ConsumerState<HomeLayout> with SingleTickerProvid
 
   Widget _buildPeersHeader() {
     final colorScheme = Theme.of(context).colorScheme;
-    final knownPeers = ref.watch(knownPeersProvider).valueOrNull;
+    final knownPeers = ref.watch(knownPeersProvider).value;
     final onlineCount = knownPeers?.where((p) => p.connected && p.confirmed).length ?? 0;
     final totalCount = knownPeers?.length ?? 0;
     return Padding(
@@ -455,7 +455,7 @@ class _HomeLayoutState extends ConsumerState<HomeLayout> with SingleTickerProvid
   }
 
   Widget _buildDeviceHeaderSection() {
-    final peerInfo = ref.watch(myPeerInfoProvider).valueOrNull;
+    final peerInfo = ref.watch(myPeerInfoProvider).value;
     return Padding(
       padding: EdgeInsets.only(left: 4, top: 20, bottom: 14, right: 4),
       child: peerInfo != null

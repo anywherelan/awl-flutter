@@ -60,7 +60,7 @@ class _InvitesScreenState extends ConsumerState<InvitesScreen> {
     final invites = ref.watch(invitesProvider);
     // While loading, and on an empty list, a create button here would duplicate
     // the empty state's own call to action.
-    final hasInvites = invites.valueOrNull?.isNotEmpty ?? false;
+    final hasInvites = invites.value?.isNotEmpty ?? false;
 
     // Where "Create link" goes is a question of width, and its two homes are on
     // opposite sides of the Scaffold — the FAB belongs to [AppShell], the
@@ -85,7 +85,7 @@ class _InvitesScreenState extends ConsumerState<InvitesScreen> {
                 )
               : null,
           body: InvitesView(
-            invites: invites.valueOrNull,
+            invites: invites.value,
             error: invites.hasError ? invites.error.toString().replaceFirst('Exception: ', '') : null,
             showCreateInHeader: wide && hasInvites,
             onCreate: _onCreate,

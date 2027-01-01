@@ -76,9 +76,9 @@ class _StatusPageState extends ConsumerState<StatusPage> {
 
   @override
   Widget build(BuildContext context) {
-    final peerInfo = ref.watch(myPeerInfoProvider).valueOrNull;
-    final proxiesData = ref.watch(availableProxiesProvider).valueOrNull;
-    final gatewaysData = ref.watch(availableVPNGatewaysProvider).valueOrNull;
+    final peerInfo = ref.watch(myPeerInfoProvider).value;
+    final proxiesData = ref.watch(availableProxiesProvider).value;
+    final gatewaysData = ref.watch(availableVPNGatewaysProvider).value;
 
     return ValueListenableBuilder<bool>(
       valueListenable: isServerAvailable,

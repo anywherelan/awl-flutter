@@ -97,7 +97,7 @@ Future<void> _export(
 
   final name = diagnosticsFileName(
     kind,
-    version: ref.read(myPeerInfoProvider).valueOrNull?.serverVersion,
+    version: ref.read(myPeerInfoProvider).value?.serverVersion,
     now: now ?? DateTime.now(),
   );
   try {

@@ -92,14 +92,14 @@ class _KnownPeerSettingsScreenState extends ConsumerState<KnownPeerSettingsScree
       return Container();
     }
 
-    final knownPeers = ref.watch(knownPeersProvider).valueOrNull;
+    final knownPeers = ref.watch(knownPeersProvider).value;
     final knownPeer = knownPeers?.where((p) => p.peerID == _peerID).firstOrNull;
 
     // Only peers we let in through one of our links carry an invite id, so the
     // invites list is fetched only when there is something to name.
     String? inviteLabel;
     if (_peerConfig!.inviteID.isNotEmpty) {
-      final invites = ref.watch(invitesProvider).valueOrNull;
+      final invites = ref.watch(invitesProvider).value;
       inviteLabel = invites?.where((i) => i.id == _peerConfig!.inviteID).firstOrNull?.label;
     }
 
