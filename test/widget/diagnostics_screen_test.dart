@@ -8,9 +8,9 @@ import 'package:anywherelan/api.dart';
 import 'package:anywherelan/diagnostics_screen.dart';
 import 'package:anywherelan/file_export.dart';
 import 'package:anywherelan/providers.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/diagnostics_backend.dart';
 import '../helpers/mock_http_client.dart';

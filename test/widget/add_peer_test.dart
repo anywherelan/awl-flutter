@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:anywherelan/add_peer.dart';
 import 'package:anywherelan/entities.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/pump_app.dart';
 import '../helpers/samples.dart';

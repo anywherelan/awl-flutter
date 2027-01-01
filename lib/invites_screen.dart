@@ -2,9 +2,9 @@ import 'package:anywherelan/app_shell.dart';
 import 'package:anywherelan/common.dart';
 import 'package:anywherelan/entities.dart';
 import 'package:anywherelan/providers.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Adapter for [InvitesView] that reads [invitesProvider] and wires the
 /// create/revoke calls. The pure presentation logic lives in [InvitesView].

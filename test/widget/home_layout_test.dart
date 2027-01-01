@@ -2,13 +2,13 @@
 /// server stops answering.
 library;
 
-import 'package:anywherelan/entities.dart';
 import 'package:anywherelan/connection_error.dart';
+import 'package:anywherelan/entities.dart';
 import 'package:anywherelan/main.dart';
 import 'package:anywherelan/providers.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/home_backend.dart';
 import '../helpers/load_fonts.dart';

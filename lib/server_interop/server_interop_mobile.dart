@@ -3,7 +3,7 @@ import 'dart:io' as io;
 
 import 'package:anywherelan/api.dart';
 import 'package:anywherelan/server_interop/server_interop.dart' show AlwaysOnStatus;
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 import 'android.dart' show androidChannel;
 

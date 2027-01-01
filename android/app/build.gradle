@@ -1,6 +1,5 @@
 plugins {
     id "com.android.application"
-    id "kotlin-android"
     id "dev.flutter.flutter-gradle-plugin"
 }
 
@@ -12,13 +11,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace "com.anywherelan.awl"
-    compileSdkVersion 36
-    compileSdk 36
-    ndkVersion "27.3.13750724"
-
-    sourceSets {
-        main.java.srcDirs += 'src/main/kotlin'
-    }
+    compileSdk 37
+    ndkVersion "28.2.13676358"
 
     lintOptions {
         disable 'InvalidPackage'
@@ -37,12 +31,8 @@ android {
     compileOptions {
         // Flag to enable support for the new language APIs
         coreLibraryDesugaringEnabled true
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = "11"
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     signingConfigs {

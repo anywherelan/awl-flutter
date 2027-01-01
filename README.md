@@ -39,6 +39,8 @@ Grab the APK from the [releases page](https://github.com/anywherelan/awl/release
 
 ## Building
 
+Use Flutter 3.50.4, the version pinned in CI. For Android builds, use JDK 21 and Android SDK Platform 37.0.
+
 ```bash
 flutter pub get
 dart run build_runner build   # generate JSON serialization code

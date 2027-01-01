@@ -1,7 +1,7 @@
 import 'package:anywherelan/common.dart';
 import 'package:anywherelan/server_interop/android.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SplitTunnelingScreen extends StatefulWidget {
   static const routeName = '/settings/split-tunneling';
@@ -121,9 +121,8 @@ class _SplitTunnelingScreenState extends State<SplitTunnelingScreen> {
         _scroll.jumpTo(0);
       }
       if (error == null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Split tunneling settings saved.')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Split tunneling settings saved.')));
       }
     } catch (e) {
       if (mounted) {

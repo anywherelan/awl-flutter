@@ -9,9 +9,8 @@ import 'package:anywherelan/split_tunneling_screen.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class AppSettingsScreen extends ConsumerStatefulWidget {
@@ -27,67 +26,28 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
   Future<PickerResponse> _exportSettings() async {
     try {
       final exportedSettings = await ref.read(apiProvider).fetchExportedServerConfig();
-      String? response;
-      if (kIsWeb) {
-        response = await FileSaver.instance.saveFile(
-          name: "config_awl",
-          bytes: exportedSettings,
-          fileExtension: "json",
-          mimeType: MimeType.json,
-        );
-      } else {
-        // saveAs is not implemented on web
-        // see https://github.com/incrediblezayed/file_saver/issues/130
-        response = await FileSaver.instance.saveAs(
-          name: "config_awl",
-          bytes: exportedSettings,
-          fileExtension: "json",
-          mimeType: MimeType.json,
-        );
-      }
+      // Android returns a document URI, which need not contain the file name.
+      final result = await FileSaver.instance.saveAs(
+        name: "config_awl",
+        bytes: exportedSettings,
+        fileExtension: "json",
+        mimeType: MimeType.json,
+      );
+      if (result == null) return PickerResponse(false, "");
 
-      if (response == null) {
-        // cancelled on android
-        return PickerResponse(false, "");
-      } else if (response == "Downloads") {
-        // web
-        return PickerResponse(true, "");
-      } else if (response != "") {
-        // android
-        return PickerResponse(true, "Settings have been exported to file ${basename(response)}");
-      }
-
-      return PickerResponse(false, response);
+      return PickerResponse(true, kIsWeb ? "" : "Settings exported.");
     } on Exception catch (e) {
       return PickerResponse(false, "Failed to save config: ${e.toString()}");
     }
   }
 
   Future<PickerResponse> _importSettings() async {
-    final container = ProviderScope.containerOf(this.context);
+    final container = ProviderScope.containerOf(context);
     try {
-      FilePickerResult? result;
-      if (kIsWeb) {
-        result = await FilePicker.platform.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ["json"],
-          withData: true,
-        );
-      } else {
-        result = await FilePicker.platform.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ["json"],
-          withData: true,
-        );
-      }
+      final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ["json"]);
+      if (file == null) return PickerResponse(true, "");
 
-      if (result == null) {
-        return PickerResponse(true, "");
-      }
-
-      final fileBytes = result.files.first.bytes;
-      final fileString = utf8.decode(fileBytes!.toList());
-      final fileName = result.files.first.name;
+      final fileString = utf8.decode(await file.readAsBytes());
 
       // Importing into a stopped server is the ordinary case on a fresh install.
       if (isServerRunning()) await stopServer();
@@ -102,9 +62,9 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
 
       unawaited(refreshProvidersRepeated(container));
 
-      return PickerResponse(true, "Imported file $fileName");
+      return PickerResponse(true, "Imported file ${file.name}");
     } on Exception catch (e) {
-      return PickerResponse(false, "Failed to import config file: ${e.toString()}, error: ${e.toString()}");
+      return PickerResponse(false, "Failed to import config file: $e");
     }
   }
 

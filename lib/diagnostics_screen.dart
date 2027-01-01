@@ -4,8 +4,8 @@ import 'package:anywherelan/app_shell.dart';
 import 'package:anywherelan/file_export.dart';
 import 'package:anywherelan/json_widget/json_widget.dart';
 import 'package:anywherelan/providers.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DiagnosticsScreen extends ConsumerWidget {
   static String routeName = "/diagnostics";
@@ -213,8 +213,7 @@ class _DebugScreenState extends ConsumerState<DebugScreen> {
                     context,
                     ref,
                     action: action,
-                    contents:
-                        'This file lists every device in your network with its name and IP addresses. Only send it to someone you trust.',
+                    contents: 'This file lists every device in your network with its name and IP addresses. Only send it to someone you trust.',
                     kind: 'debug',
                     text: const JsonEncoder.withIndent('  ').convert(debugInfo),
                     format: ExportFormat.json,
@@ -338,8 +337,7 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                     context,
                     ref,
                     action: action,
-                    contents:
-                        'The logs may show the names and IP addresses of devices in your network. Only send them to someone you trust.',
+                    contents: 'The logs may show the names and IP addresses of devices in your network. Only send them to someone you trust.',
                     kind: 'logs',
                     // What is on screen, not a fresh request: the file is the
                     // log the user was looking at.

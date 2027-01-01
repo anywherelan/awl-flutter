@@ -9,8 +9,8 @@ import 'package:anywherelan/providers.dart';
 import 'package:anywherelan/qr_dialog.dart';
 import 'package:anywherelan/server_interop/server_interop.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Adapter for [StatusPageView] that reads [myPeerInfoProvider] and
 /// [availableProxiesProvider] via Riverpod. The pure presentation logic
@@ -594,9 +594,8 @@ class _CardHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.1),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600, height: 1.1),
             ),
           ),
           ?trailing,
@@ -776,9 +775,8 @@ class _AddressField extends StatelessWidget {
               return;
             }
             if (!context.mounted) return;
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Address copied to clipboard')));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Address copied to clipboard')));
           },
         ),
       ),

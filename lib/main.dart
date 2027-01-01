@@ -20,8 +20,8 @@ import 'package:anywherelan/split_tunneling_screen.dart';
 import 'package:anywherelan/status_tab.dart';
 import 'package:anywherelan/theme.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:overlay_support/overlay_support.dart';
 
 final _container = ProviderContainer();

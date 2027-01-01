@@ -4,8 +4,8 @@ import 'package:anywherelan/notifications.dart' show showAuthRequestDialog;
 import 'package:anywherelan/peer_settings_screen.dart' show KnownPeerSettingsScreen;
 import 'package:anywherelan/providers.dart';
 import 'package:anywherelan/qr_dialog.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'connection_error.dart';
 
@@ -478,10 +478,8 @@ class _PeersListViewState extends State<PeersListView> {
   Widget _buildGridCell(String label, Widget value, ColorScheme colorScheme) {
     final icon = _detailIcons[label];
     final displayLabel = _detailLabels[label] ?? label;
-    final labelStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: colorScheme.onSurface.withValues(alpha: 0.72),
-      fontWeight: FontWeight.w500,
-    );
+    final labelStyle = Theme.of(context).textTheme.labelMedium
+        ?.copyWith(color: colorScheme.onSurface.withValues(alpha: 0.72), fontWeight: FontWeight.w500);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

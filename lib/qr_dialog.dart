@@ -3,8 +3,8 @@ import 'package:anywherelan/entities.dart';
 import 'package:anywherelan/invite_link.dart';
 import 'package:anywherelan/invites_screen.dart';
 import 'package:anywherelan/providers.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The label the quick one-time link is created with, and the key it is found
 /// by when the dialog opens again. An ordinary invite label — it shows up as

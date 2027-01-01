@@ -9,6 +9,15 @@ rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
+
+// The build ID in libdartjni.so depends on the pub cache path. Omit it
+// so F-Droid can reproduce the release APK in a different directory.
+project(':jni') {
+    plugins.withId('com.android.library') {
+        android.buildTypes.release.externalNativeBuild.cmake.arguments '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,--build-id=none'
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(':app')
 }
