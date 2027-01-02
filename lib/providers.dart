@@ -30,7 +30,20 @@ final isServerAvailable = ValueNotifier<bool>(true);
 /// rebuilds the notifier, which cancels or restarts its timer accordingly.
 enum PollingPolicy { active, paused }
 
-final pollingPolicyProvider = StateProvider<PollingPolicy>((_) => PollingPolicy.active);
+class PollingPolicyNotifier extends Notifier<PollingPolicy> {
+  @override
+  PollingPolicy build() => PollingPolicy.active;
+
+  void setPolicy(PollingPolicy policy) => state = policy;
+}
+
+final pollingPolicyProvider = NotifierProvider<PollingPolicyNotifier, PollingPolicy>(
+  PollingPolicyNotifier.new,
+);
+
+// The timers below handle recovery. The two non-polled lists only reload on
+// an explicit refresh or when their screen is opened again.
+Duration? _noRetry(int retryCount, Object error) => null;
 
 /// Base class for the backend polling notifiers. Performs an initial fetch on
 /// build, then polls at a fixed 3s cadence while [pollingPolicyProvider] is
@@ -39,7 +52,7 @@ final pollingPolicyProvider = StateProvider<PollingPolicy>((_) => PollingPolicy.
 /// recovery is the priority.
 abstract class _PollingAsyncNotifier<T> extends AsyncNotifier<T> {
   static const _interval = Duration(seconds: 3);
-  Timer? _timer;
+  Ref? _activeRef;
 
   Future<T> fetch();
 
@@ -48,43 +61,44 @@ abstract class _PollingAsyncNotifier<T> extends AsyncNotifier<T> {
 
   @override
   Future<T> build() async {
-    ref.onDispose(_cancel);
-    final policy = ref.watch(pollingPolicyProvider);
-    _cancel();
+    // On a policy change, Ref.mounted can stay true until the next build.
+    // With no active listeners that build may be deferred indefinitely.
+    final current = ref;
+    _activeRef = current;
+    Timer? timer;
+    current.onDispose(() {
+      _activeRef = null;
+      timer?.cancel();
+    });
+
+    final policy = current.watch(pollingPolicyProvider);
     try {
-      return await _guardedFetch();
+      return await _guardedFetch(current);
     } finally {
       final interval = policy == PollingPolicy.active ? _interval : backgroundInterval;
-      if (interval != null) {
-        _timer = Timer.periodic(interval, (_) => _tick());
+      if (interval != null && current == _activeRef) {
+        timer = Timer.periodic(interval, (_) => refresh());
       }
     }
   }
 
-  Future<T> _guardedFetch() async {
+  Future<T> _guardedFetch(Ref current) async {
     try {
       final value = await fetch();
-      isServerAvailable.value = true;
+      if (current == _activeRef) isServerAvailable.value = true;
       return value;
     } catch (_) {
-      isServerAvailable.value = false;
+      if (current == _activeRef) isServerAvailable.value = false;
       rethrow;
     }
   }
 
-  Future<void> _tick() async {
-    if (ref.read(pollingPolicyProvider) != PollingPolicy.active && backgroundInterval == null) return;
-    state = await AsyncValue.guard(_guardedFetch);
-  }
-
   /// Force a fresh read after a mutation. Does not reset timer cadence.
   Future<void> refresh() async {
-    state = await AsyncValue.guard(_guardedFetch);
-  }
-
-  void _cancel() {
-    _timer?.cancel();
-    _timer = null;
+    final current = _activeRef;
+    if (current == null) return;
+    final result = await AsyncValue.guard(() => _guardedFetch(current));
+    if (current == _activeRef) state = result;
   }
 }
 
@@ -93,7 +107,10 @@ class MyPeerInfoNotifier extends _PollingAsyncNotifier<MyPeerInfo> {
   Future<MyPeerInfo> fetch() => ref.read(apiProvider).fetchMyPeerInfo();
 }
 
-final myPeerInfoProvider = AsyncNotifierProvider<MyPeerInfoNotifier, MyPeerInfo>(MyPeerInfoNotifier.new);
+final myPeerInfoProvider = AsyncNotifierProvider<MyPeerInfoNotifier, MyPeerInfo>(
+  MyPeerInfoNotifier.new,
+  retry: _noRetry,
+);
 
 class KnownPeersNotifier extends _PollingAsyncNotifier<List<KnownPeer>?> {
   @override
@@ -102,6 +119,7 @@ class KnownPeersNotifier extends _PollingAsyncNotifier<List<KnownPeer>?> {
 
 final knownPeersProvider = AsyncNotifierProvider<KnownPeersNotifier, List<KnownPeer>?>(
   KnownPeersNotifier.new,
+  retry: _noRetry,
 );
 
 class AvailableProxiesNotifier extends _PollingAsyncNotifier<ListAvailableProxiesResponse?> {
@@ -112,6 +130,7 @@ class AvailableProxiesNotifier extends _PollingAsyncNotifier<ListAvailableProxie
 final availableProxiesProvider =
     AsyncNotifierProvider<AvailableProxiesNotifier, ListAvailableProxiesResponse?>(
       AvailableProxiesNotifier.new,
+      retry: _noRetry,
     );
 
 class AvailableVPNGatewaysNotifier extends _PollingAsyncNotifier<ListAvailableVPNGatewaysResponse?> {
@@ -122,6 +141,7 @@ class AvailableVPNGatewaysNotifier extends _PollingAsyncNotifier<ListAvailableVP
 final availableVPNGatewaysProvider =
     AsyncNotifierProvider<AvailableVPNGatewaysNotifier, ListAvailableVPNGatewaysResponse?>(
       AvailableVPNGatewaysNotifier.new,
+      retry: _noRetry,
     );
 
 /// Incoming friend requests. Shown as cards in the peers list and as
@@ -138,6 +158,7 @@ class AuthRequestsNotifier extends _PollingAsyncNotifier<List<AuthRequest>> {
 
 final authRequestsProvider = AsyncNotifierProvider<AuthRequestsNotifier, List<AuthRequest>>(
   AuthRequestsNotifier.new,
+  retry: _noRetry,
 );
 
 /// Invite links owned by this device. Deliberately *not* polled: invites only
@@ -150,6 +171,7 @@ final authRequestsProvider = AsyncNotifierProvider<AuthRequestsNotifier, List<Au
 /// so re-opening the screen refetches instead of showing last session's counts.
 final invitesProvider = FutureProvider.autoDispose<List<Invite>>(
   (ref) => ref.watch(apiProvider).fetchInvites(),
+  retry: _noRetry,
 );
 
 /// Peers whose requests are declined without asking. Not polled, for the same
@@ -158,9 +180,10 @@ final invitesProvider = FutureProvider.autoDispose<List<Invite>>(
 /// other screens, by refetching when this one is opened again.
 final blockedPeersProvider = FutureProvider.autoDispose<List<BlockedPeer>>(
   (ref) => ref.watch(apiProvider).fetchBlockedPeers(),
+  retry: _noRetry,
 );
 
-/// Force-refresh all polling providers. Throws if any fetch fails.
+/// Refresh all polling providers. Each stores its own result or error.
 Future<void> refreshProviders(ProviderContainer container) => Future.wait([
   container.read(myPeerInfoProvider.notifier).refresh(),
   container.read(knownPeersProvider.notifier).refresh(),
@@ -169,9 +192,9 @@ Future<void> refreshProviders(ProviderContainer container) => Future.wait([
   container.read(authRequestsProvider.notifier).refresh(),
 ]);
 
-/// Retry refreshing all polling providers every 200ms until all succeed
-/// (up to ~2s). Used after server start/restart to give the backend time
-/// to warm up. Stops as soon as one full round succeeds.
+/// After Android starts or restarts the backend, peers keep connecting
+/// even after the API responds. Keep polling every 200ms for about 2s
+/// so peers show up as online without waiting for the next 3s poll.
 Future<void> refreshProvidersRepeated(ProviderContainer container) async {
   await refreshProviders(container).catchError((_) {});
   for (var i = 0; i < 10; i++) {

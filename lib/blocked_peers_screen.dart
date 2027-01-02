@@ -4,8 +4,8 @@ import 'package:anywherelan/app_shell.dart';
 import 'package:anywherelan/common.dart';
 import 'package:anywherelan/entities.dart';
 import 'package:anywherelan/providers.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Adapter for [BlockedPeersView] that reads [blockedPeersProvider] and wires
 /// the unblock call. The pure presentation logic lives in [BlockedPeersView].
@@ -57,7 +57,7 @@ class _BlockedPeersScreenState extends ConsumerState<BlockedPeersScreen> {
       selected: AppSection.blockedPeers,
       appBar: AppBar(title: const Text('Blocked peers')),
       body: BlockedPeersView(
-        peers: peers.valueOrNull,
+        peers: peers.value,
         error: peers.hasError ? peers.error.toString() : null,
         onUnblock: _onUnblock,
       ),

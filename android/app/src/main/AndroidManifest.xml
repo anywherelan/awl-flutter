@@ -67,6 +67,8 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- app_links handles invite links in DeepLinkService. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <!-- Invite links (awl://invite?...) tapped in a messenger or opened from a QR scanner.
                  DEFAULT + BROWSABLE is what makes other apps resolve it to us.
                  Combined with launchMode="singleTop" above, a link tapped

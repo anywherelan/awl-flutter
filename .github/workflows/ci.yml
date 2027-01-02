@@ -8,7 +8,7 @@ concurrency:
 
 env:
   # Pinned to match the Flutter version used by the release pipeline.
-  FLUTTER_VERSION: 3.38.10
+  FLUTTER_VERSION: 3.50.4
 
 jobs:
   test:
@@ -28,15 +28,10 @@ jobs:
       - run: flutter --version
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
-      - name: Generate code (json_serializable) and check for diff
-        run: |
-          dart run build_runner build --delete-conflicting-outputs
-          git diff --exit-code || {
-            echo "::error::Generated files are out of date. Run 'dart run build_runner build --delete-conflicting-outputs' and commit the result.";
-            exit 1;
-          }
+      - name: Check generated code
+        run: dart run build_runner build --only-check
 
       - name: Format check
         run: dart format --output=none --set-exit-if-changed .
@@ -83,7 +78,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Build web release
         run: flutter build web --release --no-web-resources-cdn --pwa-strategy=none --csp

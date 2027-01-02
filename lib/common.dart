@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:anywherelan/clipboard_interop/clipboard_interop.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 

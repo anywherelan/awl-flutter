@@ -33,9 +33,8 @@ void main() {
 
   group('GET endpoints', () {
     test('fetchMyPeerInfo parses fixture', () async {
-      when(
-        () => client.get(any()),
-      ).thenAnswer((_) async => http.Response(loadFixture('my_peer_info.json'), 200));
+      when(() => client.get(any()))
+          .thenAnswer((_) async => http.Response(loadFixture('my_peer_info.json'), 200));
 
       final info = await api.fetchMyPeerInfo();
 
@@ -51,9 +50,8 @@ void main() {
     });
 
     test('fetchKnownPeers parses fixture list', () async {
-      when(
-        () => client.get(any()),
-      ).thenAnswer((_) async => http.Response(loadFixture('known_peers.json'), 200));
+      when(() => client.get(any()))
+          .thenAnswer((_) async => http.Response(loadFixture('known_peers.json'), 200));
 
       final peers = await api.fetchKnownPeers();
 
@@ -70,9 +68,8 @@ void main() {
     });
 
     test('fetchAvailableProxies parses fixture', () async {
-      when(
-        () => client.get(any()),
-      ).thenAnswer((_) async => http.Response(loadFixture('available_proxies.json'), 200));
+      when(() => client.get(any()))
+          .thenAnswer((_) async => http.Response(loadFixture('available_proxies.json'), 200));
 
       final resp = await api.fetchAvailableProxies();
 
@@ -82,18 +79,16 @@ void main() {
     });
 
     test('fetchAuthRequests returns empty list on empty fixture', () async {
-      when(
-        () => client.get(any()),
-      ).thenAnswer((_) async => http.Response(loadFixture('auth_requests.json'), 200));
+      when(() => client.get(any()))
+          .thenAnswer((_) async => http.Response(loadFixture('auth_requests.json'), 200));
 
       final reqs = await api.fetchAuthRequests();
       expect(reqs, isEmpty);
     });
 
     test('fetchAuthRequests parses sample fixture', () async {
-      when(
-        () => client.get(any()),
-      ).thenAnswer((_) async => http.Response(loadFixture('auth_requests_sample.json'), 200));
+      when(() => client.get(any()))
+          .thenAnswer((_) async => http.Response(loadFixture('auth_requests_sample.json'), 200));
 
       final reqs = await api.fetchAuthRequests();
       expect(reqs, hasLength(1));
@@ -108,9 +103,8 @@ void main() {
     });
 
     test('fetchBlockedPeers parses sample fixture', () async {
-      when(
-        () => client.get(any()),
-      ).thenAnswer((_) async => http.Response(loadFixture('blocked_peers_sample.json'), 200));
+      when(() => client.get(any()))
+          .thenAnswer((_) async => http.Response(loadFixture('blocked_peers_sample.json'), 200));
 
       final blocked = await api.fetchBlockedPeers();
       expect(blocked, hasLength(1));
@@ -194,18 +188,16 @@ void main() {
     });
 
     test('sendFriendRequest returns ApiError.error on non-200', () async {
-      when(
-        () => client.send(any()),
-      ).thenAnswer((_) async => _streamed('{"error": "boom", "message": ""}', 400));
+      when(() => client.send(any()))
+          .thenAnswer((_) async => _streamed('{"error": "boom", "message": ""}', 400));
 
       final result = await api.sendFriendRequest(FriendRequest('pid', 'alias', '10.0.0.1'));
       expect(result, 'boom');
     });
 
     test('a framework error, which has "message" and no "error", is reported by its message', () async {
-      when(
-        () => client.send(any()),
-      ).thenAnswer((_) async => _streamed('{"message":"Method Not Allowed"}', 405));
+      when(() => client.send(any()))
+          .thenAnswer((_) async => _streamed('{"message":"Method Not Allowed"}', 405));
 
       expect(await api.unblockPeer('pid'), 'Method Not Allowed');
       await expectLater(
@@ -236,9 +228,8 @@ void main() {
     });
 
     test('replyFriendRequest returns error on non-200', () async {
-      when(
-        () => client.send(any()),
-      ).thenAnswer((_) async => _streamed('{"error": "nope", "message": ""}', 500));
+      when(() => client.send(any()))
+          .thenAnswer((_) async => _streamed('{"error": "nope", "message": ""}', 500));
 
       final result = await api.replyFriendRequest(FriendRequestReply('pid', 'alias', false, '10.0.0.1'));
       expect(result, 'nope');
@@ -300,9 +291,8 @@ void main() {
     });
 
     test('fetchKnownPeerConfig parses JSON on success', () async {
-      when(
-        () => client.send(any()),
-      ).thenAnswer((_) async => _streamed(loadFixture('known_peer_config.json'), 200));
+      when(() => client.send(any()))
+          .thenAnswer((_) async => _streamed(loadFixture('known_peer_config.json'), 200));
 
       final cfg = await api.fetchKnownPeerConfig('some-peer-id');
       expect(cfg.name, 'awl-tester');
@@ -310,9 +300,8 @@ void main() {
     });
 
     test('fetchKnownPeerConfig throws ApiError on non-200', () async {
-      when(
-        () => client.send(any()),
-      ).thenAnswer((_) async => _streamed('{"error": "peer not found", "message": ""}', 404));
+      when(() => client.send(any()))
+          .thenAnswer((_) async => _streamed('{"error": "peer not found", "message": ""}', 404));
 
       await expectLater(
         api.fetchKnownPeerConfig('missing'),
@@ -414,9 +403,8 @@ void main() {
     });
 
     test('unblockPeer returns error on non-200', () async {
-      when(
-        () => client.send(any()),
-      ).thenAnswer((_) async => _streamed('{"error": "peer is not blocked"}', 404));
+      when(() => client.send(any()))
+          .thenAnswer((_) async => _streamed('{"error": "peer is not blocked"}', 404));
 
       expect(await api.unblockPeer('pid'), 'peer is not blocked');
     });

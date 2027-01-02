@@ -4,8 +4,8 @@ import 'package:anywherelan/clipboard_interop/clipboard_interop.dart';
 import 'package:anywherelan/common.dart';
 import 'package:anywherelan/entities.dart';
 import 'package:anywherelan/providers.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Adapter for [PeerSettingsView] that loads the peer config from the
 /// backend and wires save/remove callbacks. The pure presentation logic
@@ -92,14 +92,14 @@ class _KnownPeerSettingsScreenState extends ConsumerState<KnownPeerSettingsScree
       return Container();
     }
 
-    final knownPeers = ref.watch(knownPeersProvider).valueOrNull;
+    final knownPeers = ref.watch(knownPeersProvider).value;
     final knownPeer = knownPeers?.where((p) => p.peerID == _peerID).firstOrNull;
 
     // Only peers we let in through one of our links carry an invite id, so the
     // invites list is fetched only when there is something to name.
     String? inviteLabel;
     if (_peerConfig!.inviteID.isNotEmpty) {
-      final invites = ref.watch(invitesProvider).valueOrNull;
+      final invites = ref.watch(invitesProvider).value;
       inviteLabel = invites?.where((i) => i.id == _peerConfig!.inviteID).firstOrNull?.label;
     }
 
@@ -223,9 +223,8 @@ class _PeerSettingsViewState extends State<PeerSettingsView> {
                 if (result == "") {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Saved")));
                 } else {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(backgroundColor: colorScheme.error, content: Text(result)));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(backgroundColor: colorScheme.error, content: Text(result)));
                 }
               },
             ),
@@ -327,8 +326,7 @@ class _PeerSettingsViewState extends State<PeerSettingsView> {
               style: TextStyle(fontSize: 13),
               decoration: InputDecoration(
                 labelText: 'Peer ID',
-                helperText:
-                    'Unique identifier used to connect to this peer. Also serves as a cryptographic public key for end-to-end encryption.',
+                helperText: 'Unique identifier used to connect to this peer. Also serves as a cryptographic public key for end-to-end encryption.',
                 helperMaxLines: 3,
                 filled: false,
                 suffixIcon: IconButton(
@@ -339,15 +337,13 @@ class _PeerSettingsViewState extends State<PeerSettingsView> {
                       await copyText(widget.peerConfig.peerId);
                     } catch (_) {
                       if (!mounted) return;
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(const SnackBar(content: Text(copyFailedMessage)));
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(const SnackBar(content: Text(copyFailedMessage)));
                       return;
                     }
                     if (!mounted) return;
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text("Peer ID copied to clipboard")));
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text("Peer ID copied to clipboard")));
                   },
                 ),
               ),

@@ -8,9 +8,9 @@ import 'package:anywherelan/entities.dart';
 import 'package:anywherelan/providers.dart';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:overlay_support/overlay_support.dart';
 
 /// Notifies about incoming friend requests: system notifications on Android,
@@ -59,7 +59,7 @@ class NotificationsService {
     var initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
     try {
       await plugin.initialize(
-        initializationSettings,
+        settings: initializationSettings,
         onDidReceiveNotificationResponse: _onSelectMobileNotification,
         // we don't use onBackground callback because when application starts we show request again
         // it's way easier than initialize application state here correctly. also it's not common case
@@ -143,7 +143,7 @@ class NotificationsService {
     final plugin = _notificationsPlugin;
     if (plugin == null) return;
     try {
-      await plugin.cancel(generateNotificationId(peerID));
+      await plugin.cancel(id: generateNotificationId(peerID));
     } catch (e, s) {
       debugPrint('NotificationsService: failed to cancel notification: $e\n$s');
     }
@@ -171,7 +171,13 @@ class NotificationsService {
 
     final text = authRequestNotificationText(req, web: false);
     try {
-      await plugin.show(notificationId, text.title, text.body, _notificationDetails, payload: req.peerID);
+      await plugin.show(
+        id: notificationId,
+        title: text.title,
+        body: text.body,
+        notificationDetails: _notificationDetails,
+        payload: req.peerID,
+      );
     } catch (e, s) {
       debugPrint('NotificationsService: failed to show notification: $e\n$s');
     }

@@ -1,5 +1,5 @@
 import 'package:anywherelan/drawer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum AppSection { overview, invites, settings, blockedPeers, diagnostics }
 

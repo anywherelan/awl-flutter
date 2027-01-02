@@ -10,8 +10,8 @@ import 'package:anywherelan/entities.dart';
 import 'package:anywherelan/main.dart';
 import 'package:anywherelan/providers.dart';
 import 'package:anywherelan/server_interop/server_interop_mobile.dart' as interop;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/golden.dart';
 import '../helpers/home_backend.dart';

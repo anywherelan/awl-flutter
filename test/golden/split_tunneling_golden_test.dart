@@ -7,9 +7,9 @@ import 'package:anywherelan/providers.dart';
 import 'package:anywherelan/server_interop/android.dart';
 import 'package:anywherelan/settings_screen.dart';
 import 'package:anywherelan/split_tunneling_screen.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/golden.dart';
 import '../helpers/load_fonts.dart';

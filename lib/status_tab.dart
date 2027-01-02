@@ -9,8 +9,8 @@ import 'package:anywherelan/providers.dart';
 import 'package:anywherelan/qr_dialog.dart';
 import 'package:anywherelan/server_interop/server_interop.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Adapter for [StatusPageView] that reads [myPeerInfoProvider] and
 /// [availableProxiesProvider] via Riverpod. The pure presentation logic
@@ -76,9 +76,9 @@ class _StatusPageState extends ConsumerState<StatusPage> {
 
   @override
   Widget build(BuildContext context) {
-    final peerInfo = ref.watch(myPeerInfoProvider).valueOrNull;
-    final proxiesData = ref.watch(availableProxiesProvider).valueOrNull;
-    final gatewaysData = ref.watch(availableVPNGatewaysProvider).valueOrNull;
+    final peerInfo = ref.watch(myPeerInfoProvider).value;
+    final proxiesData = ref.watch(availableProxiesProvider).value;
+    final gatewaysData = ref.watch(availableVPNGatewaysProvider).value;
 
     return ValueListenableBuilder<bool>(
       valueListenable: isServerAvailable,
@@ -594,9 +594,8 @@ class _CardHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.1),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w600, height: 1.1),
             ),
           ),
           ?trailing,
@@ -776,9 +775,8 @@ class _AddressField extends StatelessWidget {
               return;
             }
             if (!context.mounted) return;
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(const SnackBar(content: Text('Address copied to clipboard')));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Address copied to clipboard')));
           },
         ),
       ),

@@ -6,9 +6,12 @@ import 'package:anywherelan/invite_link.dart';
 import 'package:anywherelan/invites_screen.dart' show InvitesScreen;
 import 'package:anywherelan/providers.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+// flutter_zxing 3.x builds its controls with the SDK's Material widgets.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy show Material;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_zxing/flutter_zxing.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// [initialInput] prefills the link/peer-id field — used when the form is
@@ -50,9 +53,8 @@ class _AddPeerDialogState extends ConsumerState<AddPeerDialog> {
     final status = await Permission.camera.request();
     if (status != PermissionStatus.granted || !mounted) return null;
 
-    return Navigator.of(
-      context,
-    ).push<String>(MaterialPageRoute(builder: (BuildContext context) => QRScanPage()));
+    return Navigator.of(context)
+        .push<String>(MaterialPageRoute(builder: (BuildContext context) => QRScanPage()));
   }
 
   void _onCreateInviteLink() {
@@ -395,14 +397,20 @@ class _QRScanPageState extends State<QRScanPage> {
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Invite link / PeerID QR Scanner')),
-      backgroundColor: Colors.black,
-      body: ReaderWidget(
-        cropPercent: 0.9,
-        onScan: (Code code) {
-          if (_result == null && code.isValid && (code.text ?? '').isNotEmpty) {
-            setState(() => _result = code.text);
-          }
-        },
+      // Keep the compatibility layer local to the scanner.
+      // ignore: deprecated_member_use
+      body: MaterialUiCompatibilityBridge(
+        child: legacy.Material(
+          color: Colors.black,
+          child: ReaderWidget(
+            cropPercent: 0.9,
+            onScan: (Code code) {
+              if (_result == null && code.isValid && (code.text ?? '').isNotEmpty) {
+                setState(() => _result = code.text);
+              }
+            },
+          ),
+        ),
       ),
     );
   }
